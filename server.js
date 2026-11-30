@@ -8,6 +8,8 @@ const server = http.createServer(app);
 const io = new Server(server);
 
 app.use(express.static(path.join(__dirname, 'public')));
+app.use('/cartas', express.static(path.join(__dirname, 'Cartas')));
+app.use('/cartas', express.static(path.join(__dirname, 'public', 'Cartas')));
 app.use('/cartas', express.static(path.join(__dirname, 'cartas')));
 
 const PALOS = new Array('Oros', 'Copas', 'Espadas', 'Bastos');
