@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>La Pocha Española</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; background: radial-gradient(circle, #166534 0%, #052e16 100%); color: white; margin: 0; padding: 10px; text-align: center; min-height: 100vh; }
+    .panel { background: rgba(0,0,0,0.38); border-radius: 12px; padding: 10px; margin-bottom: 8px; border: 1px solid rgba(255,255,255,0.12); }
+    input, button { font-size: 16px; padding: 10px 14px; border-radius: 8px; border: none; margin: 4px; }
+    button { background: #eab308; color: #000; font-weight: bold; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.35); }
+    button:active { transform: scale(0.96); }
+    .jugadores { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+    .jugador { background: rgba(255,255,255,0.1); padding: 5px 8px; border-radius: 8px; font-size: 12px; min-width: 82px; }
+    .turno { border: 2px solid #facc15; background: rgba(250, 204, 21, 0.25); box-shadow: 0 0 12px rgba(250, 204, 21, 0.5); }
+    .mesa { min-height: 125px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
+    
+    /* Tamaño base en ordenador */
+    .naipe-img {
+      width: 82px;
+      height: auto;
+      border-radius: 7px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.55);
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.15s, box-shadow 0.15s;
+      display: inline-block;
+      background: white;
+    }
+    .naipe-img:hover { transform: translateY(-6px); box-shadow: 0 8px 14px rgba(0,0,0,0.7); }
+
+    /* Ajuste automático para pantallas de móvil */
+    @media (max-width: 600px) {
+      .naipe-img { width: 72px; }
+      .mano-media .naipe-img { width: 60px; } /* 6 o 7 cartas */
+      .mano-llena .naipe-img { width: 52px; } /* 8 a 10 cartas */
+      .mesa .naipe-img { width: 62px; }
+    }
+    
+    .pinte-img {
+      width: 44px;
+      height: auto;
+      border-radius: 4px;
+      vertical-align: middle;
+      margin-left: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.6);
+    }
+
+    .Oros { color: #fbbf24; }
+    .Copas { color: #f87171; }
+    .Espadas { color: #60a5fa; }
+    .Bastos { color: #4ade80; }
+
+    .mano { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; }
+    #error { background: #dc2626; padding: 10px; border-radius: 8px; display: none; margin-bottom: 10px; font-weight: bold; }
+    .badge-mano { background: #2563eb; color: white; font-size: 10px; padding: 2px 5px; border-radius: 4px; margin-left: 4px; }
+  </style>
+</head>
+<body>
+  <h2 style="margin: 2px 0 8px 0; font-size: 20px;">🃏 La Pocha Española</h2>
+  <div id="error"></div>
+
+  <div id="login" class="panel">
+    <input id="nombre" placeholder="Tu nombre..." maxlength="12">
+    <button onclick="entrar()">Entrar a la mesa</button>
+  </div>
+
+  <div id="juego" style="display:none;">
+    <div class="panel">
+      <div id="infoRonda" style="font-weight:bold; font-size:14px;">Esperando jugadores...</div>
+      <div id="triunfoBox" style="margin-top:6px; font-size:14px;"></div>
+      <button id="btnEmpezar" onclick="socket.emit('empezarPartida')">Empezar Partida (4-8 jug.)</button>
+      <button id="btnSiguiente" style="display:none;" onclick="socket.emit('siguienteRonda')">Siguiente Ronda</button>
+    </div>
+
+    <div class="panel jugadores" id="listaJugadores"></div>
+
+    <div id="panelElegirPinte" class="panel" style="display:none;">
+      <div style="margin-bottom:8px; font-weight:bold;">Eres MANO: Elige el palo del triunfo</div>
+      <button onclick="socket.emit('elegirPinte', 'Oros')">🟡 Oros</button>
+      <button onclick="socket.emit('elegirPinte', 'Copas')">🔴 Copas</button>
+      <button onclick="socket.emit('elegirPinte', 'Espadas')">🔵 Espadas</button>
+      <button onclick="socket.emit('elegirPinte', 'Bastos')">🟢 Bastos</button>
+    </div>
+
+    <div id="panelApuesta" class="panel" style="display:none;">
+      <div style="margin-bottom:8px; font-weight:bold;">¿Cuántas bazas pides?</div>
+      <div id="botonesApuesta"></div>
+    </div>
+
+    <div class="panel">
+      <div style="font-size:11px; opacity:0.85; margin-bottom:6px;">CARTAS EN MESA</div>
+      <div class="mesa" id="mesa"></div>
+    </div>
+
+    <div class="panel">
+      <div style="font-size:11px; opacity:0.85;">TUS CARTAS (Toca una para tirarla)</div>
+      <div class="mano" id="miMano"></div>
+    </div>
+  </div>
+
+  <script>
+    const socket = io();
+    let miId = null;
+
+    // Orden por palo y fuerza en la Pocha
+    const ORDEN_PALO = { Oros: 1, Copas: 2, Espadas: 3, Bastos: 4 };
+    const FUERZA_CARTA = { 1: 14, 3: 13, 12: 12, 11: 11, 10: 10, 7: 7, 6: 6, 5: 5, 4: 4, 2: 2 };
+
+    function ordenarMano(cartas) {
+      return cartas.slice().sort((a, b) => {
+        if (ORDEN_PALO[a.palo] !== ORDEN_PALO[b.palo]) {
+          return ORDEN_PALO[a.palo] - ORDEN_PALO[b.palo];
+        }
+        return FUERZA_CARTA[b.valor] - FUERZA_CARTA[a.valor];
+      });
+    }
+
+    function obtenerRutaImagen(carta) {
+      const numFormateado = String(carta.valor).padStart(2, '0');
+      const paloMinusculas = carta.palo.toLowerCase();
+      return `/cartas/${numFormateado}-${paloMinusculas}.png`;
+    }
+
+    function renderCarta(carta, clickAttr = '', claseExtra = 'naipe-img') {
+      const ruta = obtenerRutaImagen(carta);
+      return `<img src="${ruta}" alt="${carta.valor} de ${carta.palo}" class="${claseExtra}" ${clickAttr}>`;
+    }
+
+    function entrar() {
+      const nombre = document.getElementById('nombre').value.trim();
+      if (!nombre) return;
+      socket.emit('unirse', nombre);
+      document.getElementById('login').style.display = 'none';
+      document.getElementById('juego').style.display = 'block';
+    }
+
+    socket.on('errorMsg', (msg) => {
+      const el = document.getElementById('error');
+      el.innerText = msg;
+      el.style.display = 'block';
+      setTimeout(() => el.style.display = 'none', 4000);
+    });
+
+    socket.on('estado', (st) => {
+      miId = st.miId;
+      document.getElementById('btnEmpezar').style.display = st.fase === 'ESPERANDO' ? 'inline-block' : 'none';
+      document.getElementById('btnSiguiente').style.display = st.fase === 'FIN_RONDA' ? 'inline-block' : 'none';
+
+      if (st.fase === 'ESPERANDO') {
+        document.getElementById('infoRonda').innerText = `Jugadores en mesa: ${st.jugadores.length} / 8 (mínimo 4)`;
+      } else if (st.fase === 'FIN_PARTIDA') {
+        document.getElementById('infoRonda').innerText = `🏆 ¡PARTIDA TERMINADA!`;
+      } else {
+        document.getElementById('infoRonda').innerText = `Ronda ${st.rondaNum}/${st.totalRondas}: ${st.rondaDesc}`;
+      }
+
+      if (st.triunfo) {
+        if (st.triunfo.palo === 'Ninguno') {
+          document.getElementById('triunfoBox').innerHTML = `Triunfo: <strong>SIN PINTE</strong>`;
+        } else if (st.triunfo.valor === 'Elegido') {
+          document.getElementById('triunfoBox').innerHTML = `Triunfo elegido: <span class="${st.triunfo.palo}"><strong>${st.triunfo.palo.toUpperCase()}</strong></span>`;
+        } else {
+          document.getElementById('triunfoBox').innerHTML = `Pinte: <span class="${st.triunfo.palo}"><strong>${st.triunfo.valor} de ${st.triunfo.palo}</strong></span> ${renderCarta(st.triunfo, '', 'pinte-img')}`;
+        }
+      } else {
+        document.getElementById('triunfoBox').innerHTML = st.fase === 'ELIGIENDO_PINTE' ? 'Esperando a que el mano elija pinte...' : '';
+      }
+
+      const lista = document.getElementById('listaJugadores');
+      lista.innerHTML = st.jugadores.map((j, idx) => `
+        <div class="jugador ${idx === st.turnoIndex && st.fase !== 'ESPERANDO' && st.fase !== 'FIN_RONDA' && st.fase !== 'RECOGIENDO' ? 'turno' : ''}">
+          <strong>${j.nombre}</strong>${idx === st.manoIndex && st.fase !== 'ESPERANDO' ? '<span class="badge-mano">MANO</span>' : ''}<br>
+          Puntos: <strong>${j.puntos}</strong><br>
+          Pedidas: ${j.apuesta ?? '-'} | Lleva: ${j.bazas}
+        </div>
+      `).join('');
+
+      document.getElementById('mesa').innerHTML = st.mesa.map(m => `
+        <div>
+          ${renderCarta(m.carta)}
+          <div style="font-size:11px; margin-top:3px; font-weight:bold;">${m.nombre}</div>
+        </div>
+      `).join('');
+
+      const panelPinte = document.getElementById('panelElegirPinte');
+      const yoIndex = st.jugadores.findIndex(j => j.id === miId);
+      panelPinte.style.display = (st.fase === 'ELIGIENDO_PINTE' && yoIndex === st.manoIndex) ? 'block' : 'none';
+
+      const panelAp = document.getElementById('panelApuesta');
+      if (st.fase === 'APOSTANDO' && st.esMiTurno) {
+        panelAp.style.display = 'block';
+        let btns = '';
+        for (let i = 0; i <= st.maxCartas; i++) {
+          btns += `<button onclick="socket.emit('apostar', ${i})">${i}</button>`;
+        }
+        document.getElementById('botonesApuesta').innerHTML = btns;
+      } else {
+        panelAp.style.display = 'none';
+      }
+
+      // Ordenar mis cartas y ajustar clase de tamaño según cuántas tenga
+      const yo = st.jugadores.find(j => j.id === miId);
+      const contenedorMano = document.getElementById('miMano');
+      if (yo) {
+        const cartasOrdenadas = ordenarMano(yo.mano);
+        contenedorMano.className = 'mano ' + (cartasOrdenadas.length >= 8 ? 'mano-llena' : (cartasOrdenadas.length >= 6 ? 'mano-media' : ''));
+        contenedorMano.innerHTML = cartasOrdenadas.map(c => 
+          renderCarta(c, `onclick="socket.emit('tirarCarta', '${c.id}')"`)
+        ).join('');
+      } else {
+        contenedorMano.innerHTML = '';
+      }
+    });
+  </script>
+</body>
+</html>
