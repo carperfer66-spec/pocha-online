@@ -252,14 +252,52 @@ io.on('connection', (socket) => {
     let paloTriunfo = estado.triunfo ? estado.triunfo.palo : 'Ninguno';
 
     if (estado.mesa.length > 0) {
-      let tienePaloArrastre = jugador.mano.some(c => c.palo === estado.paloArrastre);
-      let tieneTriunfo = paloTriunfo !== 'Ninguno' && jugador.mano.some(c => c.palo === paloTriunfo);
-      
-      if (tienePaloArrastre && carta.palo !== estado.paloArrastre) {
-        return socket.emit('errorMsg', `Debes asistir al palo de ${estado.paloArrastre}`);
-      }
-      if (!tienePaloArrastre && tieneTriunfo && carta.palo !== paloTriunfo) {
-        return socket.emit('errorMsg', `No tienes ${estado.paloArrastre}, debes fallar con triunfo (${paloTriunfo})`);
+      let cartasArrastre = jugador.mano.filter(c => c.palo === estado.paloArrastre);
+      let tienePaloArrastre = cartasArrastre.length > 0;
+
+      // Buscar el triunfo más alto que ya haya en la mesa (si lo hay)
+      let triunfosEnMesa = estado.mesa
+        .filter(m => paloTriunfo !== 'Ninguno' && m.carta.palo === paloTriunfo)
+        .map(m => FUERZA[m.carta.valor]);
+      let maxTriunfoMesa = triunfosEnMesa.length > 0 ? Math.max(...triunfosEnMesa) : 0;
+
+      // 1. Si tiene carta del palo de arrastre, debe asistir
+      if (tienePaloArrastre) {
+        if (carta.palo !== estado.paloArrastre) {
+          return socket.emit('errorMsg', `Debes asistir al palo de ${estado.paloArrastre}`);
+        }
+        // Si no se ha fallado con triunfo aún, comprobar si debe subir al palo de salida
+        if (maxTriunfoMesa === 0 && estado.paloArrastre !== paloTriunfo) {
+          let maxArrastreMesa = Math.max(
+            ...estado.mesa
+              .filter(m => m.carta.palo === estado.paloArrastre)
+              .map(m => FUERZA[m.carta.valor])
+          );
+          let puedeSubirArrastre = cartasArrastre.some(c => FUERZA[c.valor] > maxArrastreMesa);
+          if (puedeSubirArrastre && FUERZA[carta.valor] <= maxArrastreMesa) {
+            return socket.emit('errorMsg', `Debes superar la carta más alta de ${estado.paloArrastre}`);
+          }
+        }
+      } 
+      // 2. Si NO tiene palo de arrastre (falla)
+      else if (paloTriunfo !== 'Ninguno') {
+        let misTriunfos = jugador.mano.filter(c => c.palo === paloTriunfo);
+        
+        if (maxTriunfoMesa === 0) {
+          // Nadie ha tirado triunfo aún: si tiene triunfo, está obligado a fallar
+          if (misTriunfos.length > 0 && carta.palo !== paloTriunfo) {
+            return socket.emit('errorMsg', `No tienes ${estado.paloArrastre}, debes fallar con triunfo (${paloTriunfo})`);
+          }
+        } else {
+          // Ya hay triunfo en mesa: solo obligado a tirar triunfo si puede PISAR (superarlo)
+          let triunfosSuperiores = misTriunfos.filter(c => FUERZA[c.valor] > maxTriunfoMesa);
+          if (triunfosSuperiores.length > 0) {
+            if (carta.palo !== paloTriunfo || FUERZA[carta.valor] <= maxTriunfoMesa) {
+              return socket.emit('errorMsg', `Debes pisar con un triunfo mayor (${paloTriunfo})`);
+            }
+          }
+          // Si tiene triunfos pero ninguno supera al de la mesa, puede tirar CUALQUIER carta
+        }
       }
     } else {
       estado.paloArrastre = carta.palo;
