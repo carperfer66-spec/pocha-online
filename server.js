@@ -7,6 +7,19 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
+// Candado de acceso general antes de cargar el juego
+app.use((req, res, next) => {
+  const auth = req.headers.authorization;
+  if (!auth) {
+    res.set('WWW-Authenticate', 'Basic realm="Pocha Privada"');
+    return res.status(401).send('Acceso restringido al grupo.');
+  }
+const [user, pass] = Buffer.from(auth.split(' ')[1], 'base64').toString().split(':');
+  if (user === 'pocha' && pass === '2026') return next();
+  res.set('WWW-Authenticate', 'Basic realm="Pocha Privada"');
+  return res.status(401).send('Contraseña incorrecta.');
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/cartas', express.static(path.join(__dirname, 'Cartas')));
 app.use('/cartas', express.static(path.join(__dirname, 'public', 'Cartas')));
