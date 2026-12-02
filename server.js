@@ -188,14 +188,10 @@ function actualizarTodos() {
   });
 }
 
-const CLAVE_GRUPO = "POCHA2026";
-
 io.on('connection', (socket) => {
-  socket.on('unirse', (datos) => {
-    if (datos.clave !== CLAVE_GRUPO) return socket.emit('errorMsg', 'Contraseña incorrecta');
+  socket.on('unirse', (nombre) => {
     if (estado.jugadores.length >= 8) return socket.emit('errorMsg', 'Mesa llena (máx. 8)');
     if (estado.fase !== 'ESPERANDO') return socket.emit('errorMsg', 'Partida ya empezada');
-    let nombre = datos.nombre;
     
     estado.jugadores.push({ id: socket.id, nombre, mano: new Array(), apuesta: null, bazas: 0, puntos: 0 });
     actualizarTodos();
