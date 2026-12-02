@@ -139,12 +139,13 @@
 <body>
   <h2 style="margin: 2px 0 8px 0; font-size: 20px;">🃏 La Pocha Española</h2>
   <div id="error"></div>
-<div id="login" class="panel">
+
+  <div id="login" class="panel">
     <input id="nombre" placeholder="Tu nombre..." maxlength="12">
-    <input id="clave" type="password" placeholder="Contraseña del grupo...">
     <button onclick="entrar()">Entrar a la mesa</button>
   </div>
-   <div id="juego" style="display:none;">
+
+  <div id="juego" style="display:none;">
     <div class="panel">
       <div id="infoRonda" style="font-weight:bold; font-size:14px;">Esperando jugadores...</div>
       <div id="triunfoBox" style="margin-top:6px; font-size:14px;"></div>
@@ -216,11 +217,11 @@
       const ruta = obtenerRutaImagen(carta);
       return `<img src="${ruta}" alt="${carta.valor} de ${carta.palo}" class="${claseExtra}" ${clickAttr}>`;
     }
-function entrar() {
+
+    function entrar() {
       const nombre = document.getElementById('nombre').value.trim();
-      const clave = document.getElementById('clave').value.trim();
-      if (!nombre || !clave) return alert('Escribe tu nombre y la contraseña');
-      socket.emit('unirse', { nombre, clave });
+      if (!nombre) return;
+      socket.emit('unirse', nombre);
       document.getElementById('login').style.display = 'none';
       document.getElementById('juego').style.display = 'block';
     }
@@ -230,14 +231,7 @@ function entrar() {
       el.innerText = msg;
       el.style.display = 'block';
       setTimeout(() => el.style.display = 'none', 4000);
-
-      // Si la contraseña falla, vuelve a mostrar la pantalla de entrada
-      if (msg.includes('Contraseña')) {
-        document.getElementById('login').style.display = 'block';
-        document.getElementById('juego').style.display = 'none';
-      }
     });
-    
 
     socket.on('estado', (st) => {
       miId = st.miId;
