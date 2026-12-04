@@ -8,7 +8,7 @@
   <style>
     body { font-family: system-ui, sans-serif; background: radial-gradient(circle, #166534 0%, #052e16 100%); color: white; margin: 0; padding: 10px; text-align: center; min-height: 100vh; }
     .panel { background: rgba(0,0,0,0.38); border-radius: 12px; padding: 10px; margin-bottom: 8px; border: 1px solid rgba(255,255,255,0.12); }
-    input, button { font-size: 16px; padding: 10px 14px; border-radius: 8px; border: none; margin: 4px; }
+    input, button, select { font-size: 16px; padding: 10px 14px; border-radius: 8px; border: none; margin: 4px; }
     button { background: #eab308; color: #000; font-weight: bold; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.35); }
     button:active { transform: scale(0.96); }
     .jugadores { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
@@ -55,6 +55,45 @@
     .mano { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; }
     #error { background: #dc2626; padding: 10px; border-radius: 8px; display: none; margin-bottom: 10px; font-weight: bold; }
     .badge-mano { background: #2563eb; color: white; font-size: 10px; padding: 2px 5px; border-radius: 4px; margin-left: 4px; }
+
+    /* Panel de configuración antes de empezar */
+    .config-box {
+      margin: 12px auto;
+      max-width: 340px;
+      padding: 12px;
+      background: rgba(0, 0, 0, 0.35);
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.15);
+      text-align: left;
+      font-size: 14px;
+    }
+    .config-box select {
+      font-size: 14px;
+      padding: 6px 8px;
+      margin: 4px 0 0 0;
+      width: 100%;
+      background: #ffffff;
+      color: #000000;
+    }
+    .config-grupo {
+      margin-bottom: 10px;
+    }
+    .bloque-ronda-todas {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .bloque-ronda-todas span {
+      white-space: nowrap;
+      font-size: 13px;
+    }
+    .bloque-ronda-todas select {
+      width: auto;
+      flex: 1;
+      margin: 0;
+    }
 
     /* Modal de Clasificación entre rondas */
     .modal-overlay {
@@ -149,7 +188,55 @@
     <div class="panel">
       <div id="infoRonda" style="font-weight:bold; font-size:14px;">Esperando jugadores...</div>
       <div id="triunfoBox" style="margin-top:6px; font-size:14px;"></div>
-      <button id="btnEmpezar" onclick="socket.emit('empezarPartida')">Empezar Partida (4-8 jug.)</button>
+
+      <!-- Configuración de la partida -->
+      <div id="configPartida" class="config-box">
+        <div class="config-grupo">
+          <label for="cfg-una-carta"><strong>Rondas de 1 carta (subida y bajada):</strong></label>
+          <select id="cfg-una-carta">
+            <option value="true" selected>Todos son mano (1 ronda por jugador)</option>
+            <option value="false">1 sola ronda</option>
+          </select>
+        </div>
+
+        <div class="config-grupo" style="margin-bottom: 0;">
+          <label for="cfg-num-todas"><strong>Rondas con todas las cartas:</strong></label>
+          <select id="cfg-num-todas" onchange="actualizarSelectoresTodas()">
+            <option value="3" selected>3 rondas</option>
+            <option value="2">2 rondas</option>
+            <option value="1">1 ronda</option>
+          </select>
+
+          <div id="selectores-modos-todas" style="margin-top: 8px;">
+            <div class="bloque-ronda-todas">
+              <span>Ronda 1:</span>
+              <select class="modo-todas">
+                <option value="NORMAL" selected>Pinte normal</option>
+                <option value="ELIGE_MANO">Pinta el mano</option>
+                <option value="SIN_PINTE">Sin pinte</option>
+              </select>
+            </div>
+            <div id="wrap-bloque-2" class="bloque-ronda-todas">
+              <span>Ronda 2:</span>
+              <select class="modo-todas">
+                <option value="NORMAL">Pinte normal</option>
+                <option value="ELIGE_MANO" selected>Pinta el mano</option>
+                <option value="SIN_PINTE">Sin pinte</option>
+              </select>
+            </div>
+            <div id="wrap-bloque-3" class="bloque-ronda-todas">
+              <span>Ronda 3:</span>
+              <select class="modo-todas">
+                <option value="NORMAL">Pinte normal</option>
+                <option value="ELIGE_MANO">Pinta el mano</option>
+                <option value="SIN_PINTE" selected>Sin pinte</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button id="btnEmpezar" onclick="enviarConfiguracionYEmpezar()">Empezar Partida (4-8 jug.)</button>
     </div>
 
     <div class="panel jugadores" id="listaJugadores"></div>
@@ -197,136 +284,128 @@
     // Orden por palo y fuerza en la Pocha
     const ORDEN_PALO = { Oros: 1, Copas: 2, Espadas: 3, Bastos: 4 };
     const FUERZA_CARTA = { 1: 14, 3: 13, 12: 12, 11: 11, 10: 10, 7: 7, 6: 6, 5: 5, 4: 4, 2: 2 };
-
     function ordenarMano(cartas) {
-      return cartas.slice().sort((a, b) => {
-        if (ORDEN_PALO[a.palo] !== ORDEN_PALO[b.palo]) {
-          return ORDEN_PALO[a.palo] - ORDEN_PALO[b.palo];
-        }
-        return FUERZA_CARTA[b.valor] - FUERZA_CARTA[a.valor];
-      });
-    }
-
-    function obtenerRutaImagen(carta) {
-      const numFormateado = String(carta.valor).padStart(2, '0');
-      const paloMinusculas = carta.palo.toLowerCase();
-      return `/cartas/${numFormateado}-${paloMinusculas}.png`;
-    }
-
-    function renderCarta(carta, clickAttr = '', claseExtra = 'naipe-img') {
-      const ruta = obtenerRutaImagen(carta);
-      return `<img src="${ruta}" alt="${carta.valor} de ${carta.palo}" class="${claseExtra}" ${clickAttr}>`;
-    }
-
-    function entrar() {
-      const nombre = document.getElementById('nombre').value.trim();
-      if (!nombre) return;
-      socket.emit('unirse', nombre);
-      document.getElementById('login').style.display = 'none';
-      document.getElementById('juego').style.display = 'block';
-    }
-
-    socket.on('errorMsg', (msg) => {
-      const el = document.getElementById('error');
-      el.innerText = msg;
-      el.style.display = 'block';
-      setTimeout(() => el.style.display = 'none', 4000);
-    });
-
-    socket.on('estado', (st) => {
-      miId = st.miId;
-      document.getElementById('btnEmpezar').style.display = st.fase === 'ESPERANDO' ? 'inline-block' : 'none';
-
-      // Gestión del Modal de Clasificación (FIN_RONDA y FIN_PARTIDA)
-      const modal = document.getElementById('modalClasificacion');
-      if (st.fase === 'FIN_RONDA' || st.fase === 'FIN_PARTIDA') {
-        const ranking = st.jugadores.slice().sort((a, b) => b.puntos - a.puntos);
-        
-        document.getElementById('tituloClasificacion').innerText = 
-          st.fase === 'FIN_PARTIDA' ? '🏆 Clasificación Final' : '📊 Clasificación de la Ronda';
-        
-        document.getElementById('subtituloClasificacion').innerText = 
-          st.fase === 'FIN_PARTIDA' ? '¡Partida terminada!' : `Tras la Ronda ${st.rondaNum} de ${st.totalRondas}`;
-
-        document.getElementById('listaClasificacion').innerHTML = ranking.map((j, idx) => `
-          <li class="item-clasificacion">
-            <span>${idx + 1}. ${j.nombre}</span>
-            <span>${j.puntos} Puntos</span>
-          </li>
-        `).join('');
-
-        document.getElementById('btnModalSiguiente').style.display = st.fase === 'FIN_RONDA' ? 'block' : 'none';
-        modal.style.display = 'flex';
-      } else {
-        modal.style.display = 'none';
-      }
-
-      if (st.fase === 'ESPERANDO') {
-        document.getElementById('infoRonda').innerText = `Jugadores en mesa: ${st.jugadores.length} / 8 (mínimo 4)`;
-      } else if (st.fase === 'FIN_PARTIDA') {
-        document.getElementById('infoRonda').innerText = `🏆 ¡PARTIDA TERMINADA!`;
-       } else {
-        document.getElementById('infoRonda').innerText = `Ronda ${st.rondaNum}/${st.totalRondas}: ${st.rondaDesc}`;
-      }
-
-      if (st.triunfo) {
-        if (st.triunfo.palo === 'Ninguno') {
-          document.getElementById('triunfoBox').innerHTML = 'Triunfo: <strong>SIN PINTE</strong>';
-        } else if (st.triunfo.valor === 'Elegido') {
-          document.getElementById('triunfoBox').innerHTML = 'Triunfo elegido: <span class="' + st.triunfo.palo + '"><strong>' + st.triunfo.palo.toUpperCase() + '</strong></span>';
-        } else {
-          document.getElementById('triunfoBox').innerHTML = 'Pinte: <span class="' + st.triunfo.palo + '"><strong>' + st.triunfo.valor + ' de ' + st.triunfo.palo + '</strong></span> ' + renderCarta(st.triunfo, '', 'pinte-img');
-        }
-      } else {
-        document.getElementById('triunfoBox').innerHTML = st.fase === 'ELIGIENDO_PINTE' ? 'Esperando a que el mano elija pinte...' : '';
-      }
-
-      const lista = document.getElementById('listaJugadores');
-      lista.innerHTML = st.jugadores.map((j, idx) => {
-        const claseTurno = (idx === st.turnoIndex && st.fase !== 'ESPERANDO' && st.fase !== 'FIN_RONDA' && st.fase !== 'RECOGIENDO') ? 'turno' : '';
-        const badgeMano = (idx === st.manoIndex && st.fase !== 'ESPERANDO') ? '<span class="badge-mano">MANO</span>' : '';
-        return '<div class="jugador ' + claseTurno + '">' +
-          '<strong>' + j.nombre + '</strong>' + badgeMano + '<br>' +
-          'Puntos: <strong>' + j.puntos + '</strong><br>' +
-          'Pedidas: ' + (j.apuesta ?? '-') + ' | Lleva: ' + j.bazas +
-        '</div>';
-      }).join('');
-
-      document.getElementById('mesa').innerHTML = st.mesa.map(m =>
-        '<div>' +
-          renderCarta(m.carta) +
-          '<div style="font-size:11px; margin-top:3px; font-weight:bold;">' + m.nombre + '</div>' +
-        '</div>'
-      ).join('');
-
-      const panelPinte = document.getElementById('panelElegirPinte');
-      const yoIndex = st.jugadores.findIndex(j => j.id === miId);
-      panelPinte.style.display = (st.fase === 'ELIGIENDO_PINTE' && yoIndex === st.manoIndex) ? 'block' : 'none';
-
-      const panelAp = document.getElementById('panelApuesta');
-      if (st.fase === 'APOSTANDO' && st.esMiTurno) {
-        panelAp.style.display = 'block';
-        let btns = '';
-        for (let i = 0; i <= st.maxCartas; i++) {
-          btns += '<button onclick="socket.emit(\'apostar\', ' + i + ')">' + i + '</button>';
-        }
-        document.getElementById('botonesApuesta').innerHTML = btns;
-      } else {
-        panelAp.style.display = 'none';
-      }
-
-      const yo = st.jugadores.find(j => j.id === miId);
-      const contenedorMano = document.getElementById('miMano');
-      if (yo) {
-        const cartasOrdenadas = ordenarMano(yo.mano);
-        contenedorMano.className = 'mano ' + (cartasOrdenadas.length >= 8 ? 'mano-llena' : (cartasOrdenadas.length >= 6 ? 'mano-media' : ''));
-        contenedorMano.innerHTML = cartasOrdenadas.map(c =>
-          renderCarta(c, 'onclick="socket.emit(\'tirarCarta\', \'' + c.id + '\')"')
-        ).join('');
-      } else {
-        contenedorMano.innerHTML = '';
-      }
-    });
-  </script>
-</body>
-</html>
+return cartas.slice().sort((a, b) => {
+if (ORDEN_PALO[a.palo] !== ORDEN_PALO[b.palo]) {
+return ORDEN_PALO[a.palo] - ORDEN_PALO[b.palo];
+}
+return FUERZA_CARTA[b.valor] - FUERZA_CARTA[a.valor];
+});
+}
+function obtenerRutaImagen(carta) {
+const numFormateado = String(carta.valor).padStart(2, '0');
+const paloMinusculas = carta.palo.toLowerCase();
+return /cartas/${numFormateado}-${paloMinusculas}.png;
+}
+function renderCarta(carta, clickAttr = '', claseExtra = 'naipe-img') {
+const ruta = obtenerRutaImagen(carta);
+return <img src="${ruta}" alt="${carta.valor} de ${carta.palo}" class="${claseExtra}" ${clickAttr}>;
+}
+function entrar() {
+const nombre = document.getElementById('nombre').value.trim();
+if (!nombre) return;
+socket.emit('unirse', nombre);
+document.getElementById('login').style.display = 'none';
+document.getElementById('juego').style.display = 'block';
+}
+function actualizarSelectoresTodas() {
+const num = parseInt(document.getElementById('cfg-num-todas').value, 10);
+document.getElementById('wrap-bloque-2').style.display = num >= 2 ? 'flex' : 'none';
+document.getElementById('wrap-bloque-3').style.display = num >= 3 ? 'flex' : 'none';
+}
+function enviarConfiguracionYEmpezar() {
+const unaCartaTodosMano = document.getElementById('cfg-una-carta').value === 'true';
+const numTodas = parseInt(document.getElementById('cfg-num-todas').value, 10);
+const selects = document.querySelectorAll('.modo-todas');
+const rondasTodas = Array.from(selects)
+.slice(0, numTodas)
+.map(s => s.value);
+socket.emit('empezarPartida', { unaCartaTodosMano, rondasTodas });
+}
+socket.on('errorMsg', (msg) => {
+const el = document.getElementById('error');
+el.innerText = msg;
+el.style.display = 'block';
+setTimeout(() => el.style.display = 'none', 4000);
+});
+socket.on('estado', (st) => {
+miId = st.miId;
+document.getElementById('btnEmpezar').style.display = st.fase === 'ESPERANDO' ? 'inline-block' : 'none';
+document.getElementById('configPartida').style.display = st.fase === 'ESPERANDO' ? 'block' : 'none';
+// Gestión del Modal de Clasificación (FIN_RONDA y FIN_PARTIDA)
+const modal = document.getElementById('modalClasificacion');
+if (st.fase === 'FIN_RONDA' || st.fase === 'FIN_PARTIDA') {
+const ranking = st.jugadores.slice().sort((a, b) => b.puntos - a.puntos);
+document.getElementById('tituloClasificacion').innerText =
+st.fase === 'FIN_PARTIDA' ? '🏆 Clasificación Final' : '📊 Clasificación de la Ronda';
+document.getElementById('subtituloClasificacion').innerText =
+st.fase === 'FIN_PARTIDA' ? '¡Partida terminada!' : Tras la Ronda ${st.rondaNum} de ${st.totalRondas};
+document.getElementById('listaClasificacion').innerHTML = ranking.map((j, idx) => `
+`).join('');
+document.getElementById('btnModalSiguiente').style.display = st.fase === 'FIN_RONDA' ? 'block' : 'none';
+modal.style.display = 'flex';
+} else {
+modal.style.display = 'none';
+}
+if (st.fase === 'ESPERANDO') {
+document.getElementById('infoRonda').innerText = Jugadores en mesa: ${st.jugadores.length} / 8 (mínimo 4);
+} else if (st.fase === 'FIN_PARTIDA') {
+document.getElementById('infoRonda').innerText = 🏆 ¡PARTIDA TERMINADA!;
+} else {
+document.getElementById('infoRonda').innerText = Ronda ${st.rondaNum}/${st.totalRondas}: ${st.rondaDesc};
+}
+if (st.triunfo) {
+if (st.triunfo.palo === 'Ninguno') {
+document.getElementById('triunfoBox').innerHTML = 'Triunfo: SIN PINTE';
+} else if (st.triunfo.valor === 'Elegido') {
+document.getElementById('triunfoBox').innerHTML = 'Triunfo elegido: ' + st.triunfo.palo.toUpperCase() + '';
+} else {
+document.getElementById('triunfoBox').innerHTML = 'Pinte: ' + st.triunfo.valor + ' de ' + st.triunfo.palo + ' ' + renderCarta(st.triunfo, '', 'pinte-img');
+}
+} else {
+document.getElementById('triunfoBox').innerHTML = st.fase === 'ELIGIENDO_PINTE' ? 'Esperando a que el mano elija pinte...' : '';
+}
+const lista = document.getElementById('listaJugadores');
+lista.innerHTML = st.jugadores.map((j, idx) => {
+const claseTurno = (idx === st.turnoIndex && st.fase !== 'ESPERANDO' && st.fase !== 'FIN_RONDA' && st.fase !== 'RECOGIENDO') ? 'turno' : '';
+const badgeMano = (idx === st.manoIndex && st.fase !== 'ESPERANDO') ? 'MANO' : '';
+return '' +
+'' + j.nombre + '' + badgeMano + '
+' +
+'Puntos: ' + j.puntos + '
+' +
+'Pedidas: ' + (j.apuesta ?? '-') + ' | Lleva: ' + j.bazas +
+'';
+}).join('');
+document.getElementById('mesa').innerHTML = st.mesa.map(m =>
+'' +
+renderCarta(m.carta) +
+'' + m.nombre + '' +
+''
+).join('');
+const panelPinte = document.getElementById('panelElegirPinte');
+const yoIndex = st.jugadores.findIndex(j => j.id === miId);
+panelPinte.style.display = (st.fase === 'ELIGIENDO_PINTE' && yoIndex === st.manoIndex) ? 'block' : 'none';
+const panelAp = document.getElementById('panelApuesta');
+if (st.fase === 'APOSTANDO' && st.esMiTurno) {
+panelAp.style.display = 'block';
+let btns = '';
+for (let i = 0; i <= st.maxCartas; i++) {
+btns += '' + i + '';
+}
+document.getElementById('botonesApuesta').innerHTML = btns;
+} else {
+panelAp.style.display = 'none';
+}
+const yo = st.jugadores.find(j => j.id === miId);
+const contenedorMano = document.getElementById('miMano');
+if (yo) {
+const cartasOrdenadas = ordenarMano(yo.mano);
+contenedorMano.className = 'mano ' + (cartasOrdenadas.length >= 8 ? 'mano-llena' : (cartasOrdenadas.length >= 6 ? 'mano-media' : ''));
+contenedorMano.innerHTML = cartasOrdenadas.map(c =>
+renderCarta(c, 'onclick="socket.emit('tirarCarta', '' + c.id + '')"')
+).join('');
+} else {
+contenedorMano.innerHTML = '';
+}
+});
