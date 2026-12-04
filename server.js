@@ -214,7 +214,9 @@ function actualizarTodos() {
       turnoIndex: estado.turnoIndex,
       manoIndex: estado.manoIndex,
       miId: j.id,
+      esAnfitrion: idx === 0,
       esMiTurno: idx === estado.turnoIndex,
+      
       jugadores: estado.jugadores.map(p => ({
         id: p.id,
         nombre: p.nombre,
@@ -256,7 +258,24 @@ io.on('connection', (socket) => {
   socket.on('siguienteRonda', () => {
     if (estado.fase === 'FIN_RONDA') iniciarRonda();
   });
-
+socket.on('reiniciarPartida', () => {
+    estado.estructuraRondas = [];
+    estado.indiceRonda = 0;
+    estado.fase = 'ESPERANDO';
+    estado.triunfo = null;
+    estado.mesa = [];
+    estado.turnoIndex = 0;
+    estado.manoIndex = 0;
+    estado.paloArrastre = null;
+    estado.jugadores.forEach(j => {
+      j.mano = [];
+      j.apuesta = null;
+      j.bazas = 0;
+      j.puntos = 0;
+    });
+    actualizarTodos();
+  });
+  
   socket.on('apostar', (cantidad) => {
     let idx = estado.jugadores.findIndex(j => j.id === socket.id);
     if (estado.fase !== 'APOSTANDO' || idx !== estado.turnoIndex) return;
