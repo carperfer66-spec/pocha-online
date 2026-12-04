@@ -248,6 +248,13 @@
 
   <script>
     const socket = io();
+    socket.on('connect', () => {
+      const nombreGuardado = sessionStorage.getItem('pocha_nombre');
+      if (nombreGuardado && document.getElementById('juego').style.display === 'block') {
+        socket.emit('unirse', nombreGuardado);
+      }
+    });
+    
     let miId = null;
 
     // Orden por palo y fuerza en la Pocha
@@ -273,11 +280,12 @@
       const ruta = obtenerRutaImagen(carta);
       return `<img src="${ruta}" alt="${carta.valor} de ${carta.palo}" class="${claseExtra}" ${clickAttr}>`;
     }
-function entrar() {
+ function entrar() {
       const nombre = document.getElementById('nombre').value.trim();
       const clave = document.getElementById('clave').value.trim();
       if (!nombre || !clave) return alert('Escribe tu nombre y la contraseña');
       if (clave !== '2026') return alert('Contraseña incorrecta');
+      sessionStorage.setItem('pocha_nombre', nombre);
       socket.emit('unirse', nombre);
       document.getElementById('login').style.display = 'none';
       document.getElementById('juego').style.display = 'block';
