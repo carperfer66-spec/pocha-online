@@ -146,9 +146,57 @@
   </div>
    <div id="juego" style="display:none;">
     <div class="panel">
+     <div class="panel">
       <div id="infoRonda" style="font-weight:bold; font-size:14px;">Esperando jugadores...</div>
       <div id="triunfoBox" style="margin-top:6px; font-size:14px;"></div>
-      <button id="btnEmpezar" onclick="socket.emit('empezarPartida')">Empezar Partida (4-8 jug.)</button>
+
+      <div id="configPartida" style="margin: 12px auto; max-width: 320px; padding: 10px; background: rgba(0,0,0,0.35); border-radius: 10px; text-align: left; font-size: 14px;">
+        <div style="margin-bottom: 8px;">
+          <strong>Rondas de 1 carta (subida y bajada):</strong>
+          <select id="cfg-una-carta" style="width: 100%; padding: 6px; margin-top: 4px; border-radius: 6px;">
+            <option value="true" selected>Todos son mano (1 ronda por jugador)</option>
+            <option value="false">1 sola ronda</option>
+          </select>
+        </div>
+
+        <div>
+          <strong>Rondas con todas las cartas:</strong>
+          <select id="cfg-num-todas" onchange="actualizarSelectoresTodas()" style="width: 100%; padding: 6px; margin-top: 4px; border-radius: 6px;">
+            <option value="3" selected>3 rondas</option>
+            <option value="2">2 rondas</option>
+            <option value="1">1 ronda</option>
+          </select>
+
+          <div id="selectores-modos-todas" style="margin-top: 8px;">
+            <div style="margin-top: 5px;">
+              Ronda 1:
+              <select class="modo-todas" style="padding: 4px; border-radius: 6px;">
+                <option value="NORMAL" selected>Pinte normal</option>
+                <option value="ELIGE_MANO">Pinta el mano</option>
+                <option value="SIN_PINTE">Sin pinte</option>
+              </select>
+            </div>
+            <div id="wrap-bloque-2" style="margin-top: 5px;">
+              Ronda 2:
+              <select class="modo-todas" style="padding: 4px; border-radius: 6px;">
+                <option value="NORMAL">Pinte normal</option>
+                <option value="ELIGE_MANO" selected>Pinta el mano</option>
+                <option value="SIN_PINTE">Sin pinte</option>
+              </select>
+            </div>
+            <div id="wrap-bloque-3" style="margin-top: 5px;">
+              Ronda 3:
+              <select class="modo-todas" style="padding: 4px; border-radius: 6px;">
+                <option value="NORMAL">Pinte normal</option>
+                <option value="ELIGE_MANO">Pinta el mano</option>
+                <option value="SIN_PINTE" selected>Sin pinte</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button id="btnEmpezar" onclick="enviarConfiguracionYEmpezar()">Empezar Partida (4-8 jug.)</button>
     </div>
 
     <div class="panel jugadores" id="listaJugadores"></div>
@@ -224,6 +272,19 @@ function entrar() {
       document.getElementById('login').style.display = 'none';
       document.getElementById('juego').style.display = 'block';
     }
+    function actualizarSelectoresTodas() {
+      const num = parseInt(document.getElementById('cfg-num-todas').value, 10);
+      document.getElementById('wrap-bloque-2').style.display = num >= 2 ? 'block' : 'none';
+      document.getElementById('wrap-bloque-3').style.display = num >= 3 ? 'block' : 'none';
+    }
+
+    function enviarConfiguracionYEmpezar() {
+      const unaCartaTodosMano = document.getElementById('cfg-una-carta').value === 'true';
+      const numTodas = parseInt(document.getElementById('cfg-num-todas').value, 10);
+      const selects = document.querySelectorAll('.modo-todas');
+      const rondasTodas = Array.from(selects).slice(0, numTodas).map(function(s) { return s.value; });
+      socket.emit('empezarPartida', { unaCartaTodosMano: unaCartaTodosMano, rondasTodas: rondasTodas });
+    }
 
     socket.on('errorMsg', (msg) => {
       const el = document.getElementById('error');
@@ -242,6 +303,7 @@ function entrar() {
     socket.on('estado', (st) => {
       miId = st.miId;
       document.getElementById('btnEmpezar').style.display = st.fase === 'ESPERANDO' ? 'inline-block' : 'none';
+      document.getElementById('configPartida').style.display = st.fase === 'ESPERANDO' ? 'block' : 'none';
 
       // Gestión del Modal de Clasificación (FIN_RONDA y FIN_PARTIDA)
       const modal = document.getElementById('modalClasificacion');
