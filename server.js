@@ -54,43 +54,69 @@ function crearBaraja(numJugadores) {
   }
   return baraja.sort(() => Math.random() - 0.5);
 }
+const CONFIG_DEFAULT = {
+  unaCartaTodosMano: true,
+  rondasTodas: ['NORMAL', 'ELIGE_MANO', 'SIN_PINTE']
+};
 
-function generarEstructuraRondas(numJ) {
-  let rondas = new Array();
+function generarEstructuraRondas(numJ, config = CONFIG_DEFAULT) {
+  let rondas = [];
   let totalCartas = numJ === 6 ? 36 : (numJ === 7 ? 35 : 40);
   let maxCartas = Math.floor(totalCartas / numJ);
 
-  // 1. Subida: 1 carta (todos son mano una vez, con pinte)
-  for (let i = 0; i < numJ; i++) {
-    rondas.push({ cartas: 1, modo: 'NORMAL', desc: `Subida 1 carta (Mano ${i + 1}/${numJ})` });
+  const etiquetasModo = {
+    'NORMAL': 'Con Pinte',
+    'ELIGE_MANO': 'Elige Mano',
+    'SIN_PINTE': 'Sin Pinte'
+  };
+
+  // 1. Subida: 1 carta
+  if (config.unaCartaTodosMano) {
+    for (let i = 0; i < numJ; i++) {
+      rondas.push({ cartas: 1, modo: 'NORMAL', desc: `Subida 1 carta (Mano ${i + 1}/${numJ})` });
+    }
+  } else {
+    rondas.push({ cartas: 1, modo: 'NORMAL', desc: 'Subida (1 carta)' });
   }
-  // 2. Subida: de 2 hasta maxCartas - 1 (con pinte)
+
+  // 2. Subida: de 2 hasta maxCartas - 1
   for (let c = 2; c < maxCartas; c++) {
     rondas.push({ cartas: c, modo: 'NORMAL', desc: `Subida (${c} cartas)` });
   }
-  // 3. Todas las cartas - Ronda 1: Todos son mano una vez CON PINTE
-  for (let i = 0; i < numJ; i++) {
-    rondas.push({ cartas: maxCartas, modo: 'NORMAL', desc: `Todas (${maxCartas}) Con Pinte - Mano ${i + 1}/${numJ}` });
-  }
-  // 4. Todas las cartas - Ronda 2: Todos son mano una vez ELIGIENDO PINTE
-  for (let i = 0; i < numJ; i++) {
-    rondas.push({ cartas: maxCartas, modo: 'ELIGE_MANO', desc: `Todas (${maxCartas}) Elige Mano - Mano ${i + 1}/${numJ}` });
-  }
-  // 5. Todas las cartas - Ronda 3: Todos son mano una vez SIN PINTE
-  for (let i = 0; i < numJ; i++) {
-    rondas.push({ cartas: maxCartas, modo: 'SIN_PINTE', desc: `Todas (${maxCartas}) Sin Pinte - Mano ${i + 1}/${numJ}` });
-  }
-  // 6. Bajada: de maxCartas - 1 hasta 2 (con pinte)
+
+  // 3. Todas las cartas (1, 2 o 3 bloques)
+  const modosTodas = (Array.isArray(config.rondasTodas) && config.rondasTodas.length > 0)
+    ? config.rondasTodas.slice(0, 3)
+    : CONFIG_DEFAULT.rondasTodas;
+
+  modosTodas.forEach((modo, idxBloque) => {
+    const modoValido = etiquetasModo[modo] ? modo : 'NORMAL';
+    for (let i = 0; i < numJ; i++) {
+      rondas.push({
+        cartas: maxCartas,
+        modo: modoValido,
+        desc: `Todas (${maxCartas}) [Bloque ${idxBloque + 1}: ${etiquetasModo[modoValido]}] - Mano ${i + 1}/${numJ}`
+      });
+    }
+  });
+
+  // 4. Bajada: de maxCartas - 1 hasta 2
   for (let c = maxCartas - 1; c >= 2; c--) {
     rondas.push({ cartas: c, modo: 'NORMAL', desc: `Bajada (${c} cartas)` });
   }
-  // 7. Bajada: 1 carta (todos son mano una vez, con pinte)
-  for (let i = 0; i < numJ; i++) {
-    rondas.push({ cartas: 1, modo: 'NORMAL', desc: `Bajada 1 carta (Mano ${i + 1}/${numJ})` });
+
+  // 5. Bajada: 1 carta
+  if (config.unaCartaTodosMano) {
+    for (let i = 0; i < numJ; i++) {
+      rondas.push({ cartas: 1, modo: 'NORMAL', desc: `Bajada 1 carta (Mano ${i + 1}/${numJ})` });
+    }
+  } else {
+    rondas.push({ cartas: 1, modo: 'NORMAL', desc: 'Bajada (1 carta)' });
   }
 
   return rondas;
 }
+
 
 function iniciarRonda() {
   if (estado.indiceRonda >= estado.estructuraRondas.length) {
@@ -210,9 +236,9 @@ io.on('connection', (socket) => {
     actualizarTodos();
   });
 
-  socket.on('empezarPartida', () => {
+ socket.on('empezarPartida', (config) => {
     if (estado.jugadores.length < 4) return socket.emit('errorMsg', 'Se necesitan de 4 a 8 jugadores para empezar.');
-    estado.estructuraRondas = generarEstructuraRondas(estado.jugadores.length);
+    estado.estructuraRondas = generarEstructuraRondas(estado.jugadores.length, config);
     estado.indiceRonda = 0;
     iniciarRonda();
   });
