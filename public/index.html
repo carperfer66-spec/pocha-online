@@ -147,8 +147,14 @@
    <div id="juego" style="display:none;">
     <div class="panel">
      <div class="panel">
-      <div id="infoRonda" style="font-weight:bold; font-size:14px;">Esperando jugadores...</div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div id="infoRonda" style="font-weight:bold; font-size:14px; text-align:left;">Esperando jugadores...</div>
+        <button id="btnReiniciar" onclick="confirmarReinicio()" style="background:#dc2626; color:white; font-size:12px; padding:6px 10px; margin:0; display:none;">🔄 Reiniciar</button>
+      </div>
       <div id="triunfoBox" style="margin-top:6px; font-size:14px;"></div>
+      <div id="avisoAnfitrion" style="display:none; margin-top:8px; font-size:13px; color:#fef08a;">
+        ⏳ Esperando a que el anfitrión configure e inicie la partida...
+      </div>
 
       <div id="configPartida" style="margin: 12px auto; max-width: 320px; padding: 10px; background: rgba(0,0,0,0.35); border-radius: 10px; text-align: left; font-size: 14px;">
         <div style="margin-bottom: 8px;">
@@ -234,6 +240,9 @@
       <button id="btnModalSiguiente" class="btn-modal-siguiente" onclick="socket.emit('siguienteRonda')">
         Siguiente Ronda ➡️
       </button>
+      button id="btnModalReiniciar" class="btn-modal-siguiente" style="background:#2563eb; color:white; margin-top:8px; display:none;" onclick="socket.emit('reiniciarPartida')">
+        🔄 Nueva Partida (Volver a configurar)
+      </button>
     </div>
   </div>
 
@@ -287,6 +296,11 @@ function entrar() {
       socket.emit('empezarPartida', { unaCartaTodosMano: unaCartaTodosMano, rondasTodas: rondasTodas });
     }
 
+    function confirmarReinicio() {
+      if (confirm('¿Seguro que quieres reiniciar la partida y volver al menú inicial?')) {
+        socket.emit('reiniciarPartida');
+      }
+    }
     socket.on('errorMsg', (msg) => {
       const el = document.getElementById('error');
       el.innerText = msg;
@@ -303,8 +317,11 @@ function entrar() {
 
     socket.on('estado', (st) => {
       miId = st.miId;
-      document.getElementById('btnEmpezar').style.display = st.fase === 'ESPERANDO' ? 'inline-block' : 'none';
-      document.getElementById('configPartida').style.display = st.fase === 'ESPERANDO' ? 'block' : 'none';
+      const puedeConfigurar = (st.fase === 'ESPERANDO' && st.esAnfitrion);
+      document.getElementById('btnEmpezar').style.display = puedeConfigurar ? 'inline-block' : 'none';
+      document.getElementById('configPartida').style.display = puedeConfigurar ? 'block' : 'none';
+      document.getElementById('avisoAnfitrion').style.display = (st.fase === 'ESPERANDO' && !st.esAnfitrion) ? 'block' : 'none';
+      document.getElementById('btnReiniciar').style.display = (st.fase !== 'ESPERANDO' && st.esAnfitrion) ? 'inline-block' : 'none';
 
       // Gestión del Modal de Clasificación (FIN_RONDA y FIN_PARTIDA)
       const modal = document.getElementById('modalClasificacion');
@@ -325,6 +342,7 @@ function entrar() {
         `).join('');
 
         document.getElementById('btnModalSiguiente').style.display = st.fase === 'FIN_RONDA' ? 'block' : 'none';
+        document.getElementById('btnModalReiniciar').style.display = (st.fase === 'FIN_PARTIDA' && st.esAnfitrion) ? 'block' : 'none';
         modal.style.display = 'flex';
       } else {
         modal.style.display = 'none';
