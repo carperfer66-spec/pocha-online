@@ -184,8 +184,8 @@ function resolverBaza() {
   if (estado.turnoIndex === -1) estado.turnoIndex = 0;
   estado.mesa = new Array();
   estado.paloArrastre = null;
-
-  if (estado.jugadores.at(0).mano.length === 0) {
+ 
+ if (estado.jugadores.length > 0 && estado.jugadores[0].mano.length === 0) {
     estado.jugadores.forEach(j => {
       if (j.apuesta === j.bazas) {
         j.puntos += 10 + (j.bazas * 5);
