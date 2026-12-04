@@ -231,10 +231,26 @@ function actualizarTodos() {
 
 io.on('connection', (socket) => {
   socket.on('unirse', (nombre) => {
+    const nombreLimpio = String(nombre || '').trim();
+    if (!nombreLimpio) return;
+
+    // Si la partida ya empezó, devolverle su sitio si coincide el nombre
+    if (estado.fase !== 'ESPERANDO') {
+      let existente = estado.jugadores.find(j => j.nombre.toLowerCase() === nombreLimpio.toLowerCase());
+      if (existente) {
+        existente.id = socket.id;
+        existente.desconectado = false;
+        return actualizarTodos();
+      }
+      return socket.emit('errorMsg', 'Partida ya empezada');
+    }
+
     if (estado.jugadores.length >= 8) return socket.emit('errorMsg', 'Mesa llena (máx. 8)');
-    if (estado.fase !== 'ESPERANDO') return socket.emit('errorMsg', 'Partida ya empezada');
-    
-    estado.jugadores.push({ id: socket.id, nombre, mano: new Array(), apuesta: null, bazas: 0, puntos: 0 });
+    if (estado.jugadores.some(j => j.nombre.toLowerCase() === nombreLimpio.toLowerCase())) {
+      return socket.emit('errorMsg', 'Ese nombre ya está en la mesa');
+    }
+
+    estado.jugadores.push({ id: socket.id, nombre: nombreLimpio, mano: [], apuesta: null, bazas: 0, puntos: 0, desconectado: false });
     actualizarTodos();
   });
 
@@ -374,12 +390,21 @@ socket.on('reiniciarPartida', () => {
     }
   });
 
-  socket.on('disconnect', () => {
-    estado.jugadores = estado.jugadores.filter(j => j.id !== socket.id);
-    if (estado.jugadores.length === 0) estado.fase = 'ESPERANDO';
+ socket.on('disconnect', () => {
+    if (estado.fase === 'ESPERANDO') {
+      estado.jugadores = estado.jugadores.filter(j => j.id !== socket.id);
+    } else {
+      let j = estado.jugadores.find(j => j.id === socket.id);
+      if (j) j.desconectado = true;
+    }
+
+    // Solo reinicia la mesa si todos se van antes de empezar o todos se desconectan
+    if (estado.jugadores.length === 0 || estado.jugadores.every(j => j.desconectado)) {
+      estado.fase = 'ESPERANDO';
+      estado.jugadores = [];
+    }
     actualizarTodos();
   });
-});
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => console.log(`Servidor Pocha listo en puerto ${PORT}`))
