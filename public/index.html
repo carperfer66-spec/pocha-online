@@ -268,7 +268,8 @@ function entrar() {
       const nombre = document.getElementById('nombre').value.trim();
       const clave = document.getElementById('clave').value.trim();
       if (!nombre || !clave) return alert('Escribe tu nombre y la contraseña');
-      socket.emit('unirse', { nombre, clave });
+      if (clave !== '2026') return alert('Contraseña incorrecta');
+      socket.emit('unirse', nombre);
       document.getElementById('login').style.display = 'none';
       document.getElementById('juego').style.display = 'block';
     }
