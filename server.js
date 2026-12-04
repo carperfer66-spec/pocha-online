@@ -177,10 +177,11 @@ function resolverBaza() {
     }
   }
 
-  let jugadorGanador = estado.jugadores.find(j => j.id === ganadora.jugadorId);
+ let jugadorGanador = estado.jugadores.find(j => j.nombre === ganadora.nombre);
   if (jugadorGanador) jugadorGanador.bazas++;
 
-  estado.turnoIndex = estado.jugadores.findIndex(j => j.id === ganadora.jugadorId);
+  estado.turnoIndex = estado.jugadores.findIndex(j => j.nombre === ganadora.nombre);
+  if (estado.turnoIndex === -1) estado.turnoIndex = 0;
   estado.mesa = new Array();
   estado.paloArrastre = null;
 
