@@ -203,6 +203,19 @@ function resolverBaza() {
 
 function actualizarTodos() {
   let rondaInfo = estado.estructuraRondas.at(estado.indiceRonda) || { cartas: 0, desc: 'Partida Terminada', modo: '' };
+  
+  let bazaProhibida = null;
+  if (estado.fase === 'APOSTANDO') {
+    let apuestasHechas = estado.jugadores.filter(j => j.apuesta !== null);
+    if (apuestasHechas.length === estado.jugadores.length - 1) {
+      let sumaActual = apuestasHechas.reduce((acc, j) => acc + j.apuesta, 0);
+      let prohibida = rondaInfo.cartas - sumaActual;
+      if (prohibida >= 0 && prohibida <= rondaInfo.cartas) {
+        bazaProhibida = prohibida;
+      }
+    }
+  }
+
   estado.jugadores.forEach((j, idx) => {
     io.to(j.id).emit('estado', {
       fase: estado.fase,
@@ -217,6 +230,7 @@ function actualizarTodos() {
       miId: j.id,
       esAnfitrion: idx === 0,
       esMiTurno: idx === estado.turnoIndex,
+      bazaProhibida: (idx === estado.turnoIndex) ? bazaProhibida : null,
       
       jugadores: estado.jugadores.map(p => ({
         id: p.id,
