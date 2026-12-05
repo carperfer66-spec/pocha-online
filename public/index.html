@@ -215,8 +215,9 @@
       <button onclick="socket.emit('elegirPinte', 'Bastos')">🟢 Bastos</button>
     </div>
 
-    <div id="panelApuesta" class="panel" style="display:none;">
-      <div style="margin-bottom:8px; font-weight:bold;">¿Cuántas bazas pides?</div>
+   <div id="panelApuesta" class="panel" style="display:none;">
+      <div style="margin-bottom:4px; font-weight:bold;">¿Cuántas bazas pides?</div>
+      <div id="avisoBazaProhibida" style="margin-bottom:8px; font-size:13px; color:#fef08a; font-weight:bold;"></div>
       <div id="botonesApuesta"></div>
     </div>
 
@@ -398,12 +399,24 @@
       const yoIndex = st.jugadores.findIndex(j => j.id === miId);
       panelPinte.style.display = (st.fase === 'ELIGIENDO_PINTE' && yoIndex === st.manoIndex) ? 'block' : 'none';
 
-      const panelAp = document.getElementById('panelApuesta');
+     const panelAp = document.getElementById('panelApuesta');
       if (st.fase === 'APOSTANDO' && st.esMiTurno) {
         panelAp.style.display = 'block';
+        const avisoProhibida = document.getElementById('avisoBazaProhibida');
+        if (st.bazaProhibida !== null && st.bazaProhibida !== undefined) {
+          const palabraBaza = st.bazaProhibida === 1 ? 'baza' : 'bazas';
+          avisoProhibida.innerText = '⚠️ Eres el último: NO puedes pedir ' + st.bazaProhibida + ' ' + palabraBaza;
+        } else {
+          avisoProhibida.innerText = '';
+        }
+
         let btns = '';
         for (let i = 0; i <= st.maxCartas; i++) {
-          btns += '<button onclick="socket.emit(\'apostar\', ' + i + ')">' + i + '</button>';
+          if (i === st.bazaProhibida) {
+            btns += '<button disabled style="opacity:0.35; text-decoration:line-through; cursor:not-allowed;">' + i + '</button>';
+          } else {
+            btns += '<button onclick="socket.emit(\'apostar\', ' + i + ')">' + i + '</button>';
+          }
         }
         document.getElementById('botonesApuesta').innerHTML = btns;
       } else {
