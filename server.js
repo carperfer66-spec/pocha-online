@@ -50,7 +50,7 @@ function crearBaraja(numJugadores) {
       if ((numJugadores === 6 || numJugadores === 7) && valor === 2) continue;
       if (numJugadores === 7 && valor === 4 && palo === 'Bastos') continue;
 
-      baraja.push({ palo, valor, id: `${valor}-${palo}` });
+      baraja.push({ palo, valor, id: valor + '-' + palo });
     }
   }
   return baraja.sort(() => Math.random() - 0.5);
@@ -75,7 +75,7 @@ function generarEstructuraRondas(numJ, config = CONFIG_DEFAULT) {
   // 1. Subida: 1 carta
   if (config.unaCartaTodosMano) {
     for (let i = 0; i < numJ; i++) {
-      rondas.push({ cartas: 1, modo: 'NORMAL', desc: `Subida 1 carta (Mano ${i + 1}/${numJ})` });
+      rondas.push({ cartas: 1, modo: 'NORMAL', desc: 'Subida 1 carta (Mano ' + (i + 1) + '/' + numJ + ')' });
     }
   } else {
     rondas.push({ cartas: 1, modo: 'NORMAL', desc: 'Subida (1 carta)' });
@@ -83,7 +83,7 @@ function generarEstructuraRondas(numJ, config = CONFIG_DEFAULT) {
 
   // 2. Subida: de 2 hasta maxCartas - 1
   for (let c = 2; c < maxCartas; c++) {
-    rondas.push({ cartas: c, modo: 'NORMAL', desc: `Subida (${c} cartas)` });
+    rondas.push({ cartas: c, modo: 'NORMAL', desc: 'Subida (' + c + ' cartas)' });
   }
 
   // 3. Todas las cartas (1, 2 o 3 bloques)
@@ -97,20 +97,20 @@ function generarEstructuraRondas(numJ, config = CONFIG_DEFAULT) {
       rondas.push({
         cartas: maxCartas,
         modo: modoValido,
-        desc: `Todas (${maxCartas}) [Bloque ${idxBloque + 1}: ${etiquetasModo[modoValido]}] - Mano ${i + 1}/${numJ}`
+        desc: 'Todas (' + maxCartas + ') [Bloque ' + (idxBloque + 1) + ': ' + etiquetasModo[modoValido] + '] - Mano ' + (i + 1) + '/' + numJ
       });
     }
   });
 
   // 4. Bajada: de maxCartas - 1 hasta 2
   for (let c = maxCartas - 1; c >= 2; c--) {
-    rondas.push({ cartas: c, modo: 'NORMAL', desc: `Bajada (${c} cartas)` });
+    rondas.push({ cartas: c, modo: 'NORMAL', desc: 'Bajada (' + c + ' cartas)' });
   }
 
   // 5. Bajada: 1 carta
   if (config.unaCartaTodosMano) {
     for (let i = 0; i < numJ; i++) {
-      rondas.push({ cartas: 1, modo: 'NORMAL', desc: `Bajada 1 carta (Mano ${i + 1}/${numJ})` });
+      rondas.push({ cartas: 1, modo: 'NORMAL', desc: 'Bajada 1 carta (Mano ' + (i + 1) + '/' + numJ + ')' });
     }
   } else {
     rondas.push({ cartas: 1, modo: 'NORMAL', desc: 'Bajada (1 carta)' });
@@ -305,11 +305,11 @@ io.on('connection', (socket) => {
       j.mano = [];
       j.apuesta = null;
       j.bazas = 0;
-      j.puntos = 0;
-    });
-    actualizarTodos();
-  });
-  socket.on('apostar', (cantidad) => {
+     j.puntos = 0;
+});
+actualizarTodos();
+});
+socket.on('apostar', (cantidad) => {
 let idx = estado.jugadores.findIndex(j => j.id === socket.id);
 if (estado.fase !== 'APOSTANDO' || idx !== estado.turnoIndex) return;
 let rondaInfo = estado.estructuraRondas.at(estado.indiceRonda);
@@ -317,7 +317,7 @@ let apuestasHechas = estado.jugadores.filter(j => j.apuesta !== null);
 if (apuestasHechas.length === estado.jugadores.length - 1) {
 let sumaActual = apuestasHechas.reduce((acc, j) => acc + j.apuesta, 0);
 if (sumaActual + cantidad === rondaInfo.cartas) {
-return socket.emit('errorMsg', No puedes pedir ${cantidad}: la suma igualaría las ${rondaInfo.cartas} cartas.);
+return socket.emit('errorMsg', 'No puedes pedir ' + cantidad + ': la suma igualaría las ' + rondaInfo.cartas + ' cartas.');
 }
 }
 estado.jugadores.at(idx).apuesta = cantidad;
@@ -344,7 +344,7 @@ let triunfosEnMesa = estado.mesa
 let maxTriunfoMesa = triunfosEnMesa.length > 0 ? Math.max(...triunfosEnMesa) : 0;
 if (tienePaloArrastre) {
 if (carta.palo !== estado.paloArrastre) {
-return socket.emit('errorMsg', Debes asistir al palo de ${estado.paloArrastre});
+return socket.emit('errorMsg', 'Debes asistir al palo de ' + estado.paloArrastre);
 }
 if (maxTriunfoMesa === 0 && estado.paloArrastre !== paloTriunfo) {
 let maxArrastreMesa = Math.max(
@@ -354,20 +354,20 @@ let maxArrastreMesa = Math.max(
 );
 let puedeSubirArrastre = cartasArrastre.some(c => FUERZA[c.valor] > maxArrastreMesa);
 if (puedeSubirArrastre && FUERZA[carta.valor] <= maxArrastreMesa) {
-return socket.emit('errorMsg', Debes superar la carta más alta de ${estado.paloArrastre});
+return socket.emit('errorMsg', 'Debes superar la carta más alta de ' + estado.paloArrastre);
 }
 }
 } else if (paloTriunfo !== 'Ninguno') {
 let misTriunfos = jugador.mano.filter(c => c.palo === paloTriunfo);
 if (maxTriunfoMesa === 0) {
 if (misTriunfos.length > 0 && carta.palo !== paloTriunfo) {
-return socket.emit('errorMsg', No tienes ${estado.paloArrastre}, debes fallar con triunfo (${paloTriunfo}));
+return socket.emit('errorMsg', 'No tienes ' + estado.paloArrastre + ', debes fallar con triunfo (' + paloTriunfo + ')');
 }
 } else {
 let triunfosSuperiores = misTriunfos.filter(c => FUERZA[c.valor] > maxTriunfoMesa);
 if (triunfosSuperiores.length > 0) {
 if (carta.palo !== paloTriunfo || FUERZA[carta.valor] <= maxTriunfoMesa) {
-return socket.emit('errorMsg', Debes pisar con un triunfo mayor (${paloTriunfo}));
+return socket.emit('errorMsg', 'Debes pisar con un triunfo mayor (' + paloTriunfo + ')');
 }
 }
 }
@@ -401,4 +401,4 @@ actualizarTodos();
 });
 });
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(Servidor Pocha listo en puerto ${PORT}));
+server.listen(PORT, () => console.log('Servidor Pocha listo en puerto ' + PORT)); 
