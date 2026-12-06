@@ -9,6 +9,8 @@ const io = new Server(server);
 
 // Candado de acceso general antes de cargar el juego
 app.use((req, res, next) => {
+  const archivosPublicos = ['/manifest.json', '/sw.js', '/icon-192.png', '/icon-512.png'];
+  if (archivosPublicos.includes(req.path)) return next();
   const auth = req.headers.authorization;
   if (!auth) {
     res.set('WWW-Authenticate', 'Basic realm="Pocha Privada"');
