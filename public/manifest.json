@@ -1,6 +1,6 @@
 {
-  "name": "Mi Super App",
-  "short_name": "MiApp",
+  "name": "Mi Pocha App",
+  "short_name": "Pocha",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
