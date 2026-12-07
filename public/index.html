@@ -394,6 +394,7 @@
           document.getElementById('triunfoBox').innerHTML = 'Triunfo elegido: <span class="' + st.triunfo.palo + '"><strong>' + st.triunfo.palo.toUpperCase() + '</strong></span>' + badgeDoble;
         } else {
           document.getElementById('triunfoBox').innerHTML = 'Pinte: <span class="' + st.triunfo.palo + '"><strong>' + st.triunfo.valor + ' de ' + st.triunfo.palo + '</strong></span> ' + renderCarta(st.triunfo, '', 'pinte-img') + badgeDoble;
+        }
  } else {
         document.getElementById('triunfoBox').innerHTML = st.fase === 'ELIGIENDO_PINTE' ? 'Esperando a que el mano elija pinte...' : '';
       }
