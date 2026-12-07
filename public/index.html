@@ -166,7 +166,7 @@
           </select>
         </div>
 
-        <div>
+        <div style="margin-bottom: 10px;">
           <strong>Rondas con todas las cartas:</strong>
           <select id="cfg-num-todas" onchange="actualizarSelectoresTodas()" style="width: 100%; padding: 6px; margin-top: 4px; border-radius: 6px;">
             <option value="3" selected>3 rondas</option>
@@ -201,12 +201,23 @@
             </div>
           </div>
         </div>
+
+        <!-- NUEVAS OPCIONES DE OROS DOBLES -->
+        <div style="padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.15);">
+          <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+            <input type="checkbox" id="cfg-doble-oros" onchange="document.getElementById('wrap-solo-todas').style.display = this.checked ? 'flex' : 'none'" style="margin: 0; width: 16px; height: 16px;">
+            <span>🪙 Puntuación doble si pinta Oros</span>
+          </label>
+          <label id="wrap-solo-todas" style="display: none; align-items: center; gap: 8px; cursor: pointer; margin-top: 6px; padding-left: 20px; font-size: 13px; color: #fde047;">
+            <input type="checkbox" id="cfg-doble-solo-todas" style="margin: 0; width: 15px; height: 15px;">
+            <span>Solo cuando se dan todas las cartas</span>
+          </label>
+        </div>
       </div>
 
       <button id="btnEmpezar" onclick="enviarConfiguracionYEmpezar()">Empezar Partida (4-8 jug.)</button>
     </div>
-
-    <div class="panel jugadores" id="listaJugadores"></div>
+<div class="panel jugadores" id="listaJugadores"></div>
 
     <div id="panelElegirPinte" class="panel" style="display:none;">
       <div style="margin-bottom:8px; font-weight:bold;">Eres MANO: Elige el palo del triunfo</div>
@@ -282,7 +293,7 @@
       const ruta = obtenerRutaImagen(carta);
       return `<img src="${ruta}" alt="${carta.valor} de ${carta.palo}" class="${claseExtra}" ${clickAttr}>`;
     }
- function entrar() {
+    function entrar() {
       const nombre = document.getElementById('nombre').value.trim();
       const clave = document.getElementById('clave').value.trim();
       if (!nombre || !clave) return alert('Escribe tu nombre y la contraseña');
@@ -303,7 +314,15 @@
       const numTodas = parseInt(document.getElementById('cfg-num-todas').value, 10);
       const selects = document.querySelectorAll('.modo-todas');
       const rondasTodas = Array.from(selects).slice(0, numTodas).map(function(s) { return s.value; });
-      socket.emit('empezarPartida', { unaCartaTodosMano: unaCartaTodosMano, rondasTodas: rondasTodas });
+      const dobleOros = document.getElementById('cfg-doble-oros').checked;
+      const dobleOrosSoloTodas = dobleOros && document.getElementById('cfg-doble-solo-todas').checked;
+
+      socket.emit('empezarPartida', { 
+        unaCartaTodosMano: unaCartaTodosMano, 
+        rondasTodas: rondasTodas,
+        dobleOros: dobleOros,
+        dobleOrosSoloTodas: dobleOrosSoloTodas
+      });
     }
 
     function confirmarReinicio() {
@@ -366,15 +385,16 @@
         document.getElementById('infoRonda').innerText = `Ronda ${st.rondaNum}/${st.totalRondas}: ${st.rondaDesc}`;
       }
 
+      const badgeDoble = st.esDoble ? ' <span style="background:#eab308; color:#000; padding:2px 6px; border-radius:6px; font-size:12px; margin-left:6px;">🔥 ¡PUNTOS x2!</span>' : '';
+
       if (st.triunfo) {
         if (st.triunfo.palo === 'Ninguno') {
           document.getElementById('triunfoBox').innerHTML = 'Triunfo: <strong>SIN PINTE</strong>';
         } else if (st.triunfo.valor === 'Elegido') {
-          document.getElementById('triunfoBox').innerHTML = 'Triunfo elegido: <span class="' + st.triunfo.palo + '"><strong>' + st.triunfo.palo.toUpperCase() + '</strong></span>';
+          document.getElementById('triunfoBox').innerHTML = 'Triunfo elegido: <span class="' + st.triunfo.palo + '"><strong>' + st.triunfo.palo.toUpperCase() + '</strong></span>' + badgeDoble;
         } else {
-          document.getElementById('triunfoBox').innerHTML = 'Pinte: <span class="' + st.triunfo.palo + '"><strong>' + st.triunfo.valor + ' de ' + st.triunfo.palo + '</strong></span> ' + renderCarta(st.triunfo, '', 'pinte-img');
-        }
-      } else {
+          document.getElementById('triunfoBox').innerHTML = 'Pinte: <span class="' + st.triunfo.palo + '"><strong>' + st.triunfo.valor + ' de ' + st.triunfo.palo + '</strong></span> ' + renderCarta(st.triunfo, '', 'pinte-img') + badgeDoble;
+ } else {
         document.getElementById('triunfoBox').innerHTML = st.fase === 'ELIGIENDO_PINTE' ? 'Esperando a que el mano elija pinte...' : '';
       }
 
